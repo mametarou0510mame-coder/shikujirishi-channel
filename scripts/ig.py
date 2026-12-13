@@ -6,7 +6,7 @@ from common import CHANNEL, env, http  # noqa: E402
 
 TOKEN = env("IG_ACCESS_TOKEN")
 VER = env("IG_API_VERSION", "v23.0")
-IG_USER_ID = env("IG_USER_ID")
+IG_USER_ID = env("IG_USER_ID") or str(CHANNEL.get("instagram_user_id", ""))
 # Instagram ログインのトークン(IGAA...)は graph.instagram.com、Facebook ログイン(EAA...)は graph.facebook.com
 HOST = "graph.facebook.com" if TOKEN.startswith("EAA") else "graph.instagram.com"
 G = f"https://{HOST}/{VER}"
