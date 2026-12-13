@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 30
     env:
       IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      IG_USER_ID: ${{ vars.IG_USER_ID }}   # Facebook/統合ログインのトークンのときだけ必要（Instagram のビジネスアカウントID）
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -53,8 +54,8 @@ jobs:
         if: steps.mode.outputs.m == 'post' || steps.mode.outputs.m == 'now'
         run: |
           if [ "${{ steps.mode.outputs.m }}" = "now" ] || python scripts/ig_post.py --plan | grep "^due:" | grep -qv "なし"; then echo "go=1" >> $GITHUB_OUTPUT; fi
-      - name: 動画を一時公開（投稿の間だけ。まめすけと同じ仕組み）
-        if: steps.due.outputs.go == '1'
+      - name: 動画を一時公開（投稿の間だけ。まめすけと同じ仕組み。Instagramログインのトークンのときだけ）
+        if: steps.due.outputs.go == '1' && !startsWith(env.IG_ACCESS_TOKEN, 'EAA')
         run: |
           curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x /tmp/cloudflared

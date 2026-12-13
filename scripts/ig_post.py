@@ -14,7 +14,7 @@ import glob, json, os, sys, time
 sys.path.insert(0, os.path.dirname(__file__))
 import ig  # noqa: E402
 import ig_vote  # noqa: E402
-from common import ROOT, env, now, parse_time, post_dir, read_json, write_json  # noqa: E402
+from common import ROOT, env, http, now, parse_time, post_dir, read_json, write_json  # noqa: E402
 
 MAX_PER_RUN = 2
 
@@ -32,7 +32,14 @@ def publish(slug):
         cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "video_url": f"{base}/{slug}/{video}",
                                                "caption": caption, "share_to_feed": "true"})["id"]
     else:
-        raise SystemExit("Facebook ログインのトークンには未対応です（まめすけと同じ Instagram ログインのトークンを使ってください）")
+        # Facebook/統合ログインのトークン(EAA...)：動画ファイルを直接アップロードできる（一時公開いらず）
+        cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "upload_type": "resumable",
+                                               "caption": caption, "share_to_feed": "true"})["id"]
+        path = os.path.join(d, video)
+        with open(path, "rb") as f:
+            http("POST", f"https://rupload.facebook.com/ig-api-upload/{ig.VER}/{cid}", f.read(), timeout=600,
+                 headers={"Authorization": f"OAuth {ig.TOKEN}", "offset": "0", "file_size": str(os.path.getsize(path))},
+                 secrets=(ig.TOKEN,))
     for _ in range(90):
         st = ig.call("GET", cid, {"fields": "status_code,status"})
         if st.get("status_code") == "FINISHED":
@@ -89,6 +96,8 @@ if __name__ == "__main__":
         print("publishing limit:", json.dumps(ig.call("GET", f"{m['user_id']}/content_publishing_limit",
                                                        {"fields": "quota_usage,config"}), ensure_ascii=False))
     elif a[:1] == ["--refresh"]:
+        if ig.HOST == "graph.facebook.com":   # システムユーザーのトークンは期限なし
+            print(ig.TOKEN); sys.exit(0)
         print(ig.call("GET", "https://graph.instagram.com/refresh_access_token", {"grant_type": "ig_refresh_token"})["access_token"])
     elif a[:1] == ["--now"]:
         publish(a[1])
