@@ -46,4 +46,4 @@
 ## 4. 長尺動画の置き場所
 
 100MB を超える長尺は、GitHub の Releases に置きます（1ファイル2GBまで）。
-Releases → 「media」→ Edit → ファイルをドラッグ → Update。youtube.json の `"video": "release:<ファイル名>"` で指定します。
+初回だけ Releases → 「Create a new release」でタグ名 `media` のリリースを作る。以後は Releases → 「media」→ Edit → ファイルをドラッグ → Update。youtube.json の `"video": "release:<ファイル名>"` で指定します。
