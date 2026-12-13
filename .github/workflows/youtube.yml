@@ -1,0 +1,56 @@
+name: YouTube（自動投稿）
+
+# 3時間ごと。公開24時間前から「非公開＋公開予約」で先に上げ、公開時刻は YouTube が守る（ツレドキ・まめすけと同じ）。
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check = 鍵とチャンネルの確認 / plan = 予定だけ表示 / post = 対象をアップロード / now = 指定を今すぐ公開"
+        default: check
+        type: choice
+        options: [check, plan, post, now]
+      slug:
+        description: "now のときの投稿フォルダ名（posts/ の下）"
+        required: false
+
+concurrency:
+  group: youtube
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      GH_TOKEN: ${{ github.token }}   # 長尺動画をリリース(media)から落とすため
+    steps:
+      - uses: actions/checkout@v4
+      - name: 実行
+        run: |
+          M="${{ github.event_name == 'workflow_dispatch' && inputs.action || 'post' }}"
+          case "$M" in
+            check) python scripts/yt_post.py --check ;;
+            plan)  python scripts/yt_post.py --plan ;;
+            now)   python scripts/yt_post.py --now "${{ inputs.slug }}" ;;
+            *)     python scripts/yt_post.py ;;
+          esac
+      - name: 結果を記録
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add posts/*/yt_posted.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "youtube: アップロード済みを記録" && for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done)
+      - name: 失敗したらIssueでお知らせ
+        if: failure() && github.event_name == 'schedule'
+        run: |
+          gh issue create --repo "${{ github.repository }}" --title "YouTube自動投稿でエラー" \
+            --body "実行ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true

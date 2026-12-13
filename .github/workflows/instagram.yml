@@ -1,0 +1,106 @@
+name: Instagram（リール自動投稿・視聴者投票）
+
+on:
+  schedule:
+    - cron: "17 * * * *"        # 毎時：公開時刻を過ぎたリールを投稿 → 選択肢コメント → 締め切りが来た投票を集計
+    - cron: "4 11 * * *"        # 20:04 JST（公開時刻のすぐ後。GitHub の定時実行は遅れがちなので念のため）
+    - cron: "34 11 * * *"       # 20:34 JST
+    - cron: "41 3 1,15 * *"     # 月2回、長期トークンを更新
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check = トークン確認 / plan = 予定 / post = 時刻が来たものを投稿 / now = 指定を今すぐ投稿 / status = 投票の途中経過 / tally = 指定の投票を今すぐ締める / refresh = トークン更新"
+        default: check
+        type: choice
+        options: [check, plan, post, now, status, tally, refresh]
+      slug:
+        description: "now / tally のときの投稿フォルダ名（posts/ の下）"
+        required: false
+
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 動作を決める
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "m=${{ inputs.action }}" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "41 3 1,15 * *" ]; then echo "m=refresh" >> $GITHUB_OUTPUT
+          else echo "m=post" >> $GITHUB_OUTPUT; fi
+      - name: 確認だけ
+        if: contains(fromJSON('["check","plan","status"]'), steps.mode.outputs.m)
+        run: |
+          case "${{ steps.mode.outputs.m }}" in
+            check) python scripts/ig_post.py --check ;;
+            plan) python scripts/ig_post.py --plan ;;
+            status) python scripts/ig_vote.py --status ;;
+          esac
+      - name: 投稿するものがあるか
+        id: due
+        if: steps.mode.outputs.m == 'post' || steps.mode.outputs.m == 'now'
+        run: |
+          if [ "${{ steps.mode.outputs.m }}" = "now" ] || python scripts/ig_post.py --plan | grep "^due:" | grep -qv "なし"; then echo "go=1" >> $GITHUB_OUTPUT; fi
+      - name: 動画を一時公開（投稿の間だけ。まめすけと同じ仕組み）
+        if: steps.due.outputs.go == '1'
+        run: |
+          curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /tmp/cloudflared
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory posts >/tmp/http.log 2>&1 &
+          /tmp/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 >/tmp/cf.log 2>&1 &
+          for i in $(seq 1 60); do
+            URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1)
+            [ -n "$URL" ] && break; sleep 2
+          done
+          [ -n "$URL" ] || { cat /tmp/cf.log; exit 1; }
+          for i in $(seq 1 30); do curl -fsI "$URL/" >/dev/null 2>&1 && break; sleep 3; done
+          echo "VIDEO_BASE_URL=$URL" >> $GITHUB_ENV
+      - name: 投稿
+        if: steps.due.outputs.go == '1'
+        run: |
+          if [ "${{ steps.mode.outputs.m }}" = "now" ]; then python scripts/ig_post.py --now "${{ inputs.slug }}"; else python scripts/ig_post.py; fi
+      - name: 投票（選択肢コメント・締め切りの集計・次の話の下書き）
+        if: steps.mode.outputs.m == 'post' || steps.mode.outputs.m == 'now' || steps.mode.outputs.m == 'tally'
+        run: |
+          if [ "${{ steps.mode.outputs.m }}" = "tally" ]; then python scripts/ig_vote.py --tally "${{ inputs.slug }}"; else python scripts/ig_vote.py; fi
+      - name: 結果を記録
+        if: always() && contains(fromJSON('["post","now","tally"]'), steps.mode.outputs.m)
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add posts 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "instagram: 投稿・投票の記録" && for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done)
+      - name: 投票の結果をIssueでお知らせ（次の話の制作依頼）
+        if: always()
+        run: |
+          [ -s /tmp/vote_summary.md ] || exit 0
+          gh issue create --repo "${{ github.repository }}" --title "投票結果：次の話を作ってください" --body-file /tmp/vote_summary.md
+      - name: トークン更新
+        if: steps.mode.outputs.m == 'refresh' && env.IG_ACCESS_TOKEN != ''
+        env:
+          GH_PAT: ${{ secrets.GH_PAT_SECRETS }}
+        run: |
+          NEW=$(python scripts/ig_post.py --refresh)
+          echo "::add-mask::$NEW"
+          T=$(printf '%s' "$GH_PAT" | tr -d '[:space:]')
+          if [ -n "$T" ]; then
+            GH_TOKEN="$T" gh secret set IG_ACCESS_TOKEN --body "$NEW" --repo "${{ github.repository }}" && echo "IG_ACCESS_TOKEN を更新しました"
+          else
+            echo "GH_PAT_SECRETS が未設定のため、シークレットは更新していません（有効期限は延長済み）"
+          fi
+      - name: 失敗したらIssueでお知らせ
+        if: failure() && github.event_name == 'schedule'
+        run: |
+          gh issue create --repo "${{ github.repository }}" --title "Instagram自動投稿でエラー (${{ steps.mode.outputs.m }})" \
+            --body "実行ログ: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
