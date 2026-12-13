@@ -15,7 +15,7 @@ youtube.json の例（長尺）:
   "title": "ブロックバスターはなぜNetflixに負けたのか｜しくじり史",
   "description_file": "description.txt",
   "tags": ["しくじり史", "企業の失敗", "ブロックバスター"],
-  "video": "release:2026-12-20_blockbuster.mp4",   # 100MB超はGitHubのリリース(media)に置く。小さければ "video.mp4"
+  "video": "release:2026-12-20_honnoji.mp4",   # 100MB超はGitHubのリリース(media)に置く。小さければ "video.mp4"
   "thumbnail": "thumb.jpg",
   "publish_at": "2026-12-20T19:00:00+09:00",
   "playlist_id": "PLxxxx",                          # 省略可。再生リストに追加
