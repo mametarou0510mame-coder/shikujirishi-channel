@@ -4,15 +4,21 @@
   "publish_at": "2026-12-22T20:00:00+09:00",
   "video": "video.mp4",
   "caption": "caption.txt",
-  "hold": true,
+  "hold": false,
   "vote": {
     "kind": "branch",
     "close_hours": 40,
     "free": true,
     "free_min_likes": 10,
     "options": [
-      {"key": "A", "label": "西へ。命令どおり秀吉の援軍に向かう"},
-      {"key": "B", "label": "東へ。京都・本能寺を目指す"}
+      {
+        "key": "A",
+        "label": "一気に攻めて毛利を滅ぼす"
+      },
+      {
+        "key": "B",
+        "label": "和睦して毛利を味方にする"
+      }
     ]
   }
 }
