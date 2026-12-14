@@ -1,0 +1,18 @@
+{
+  "series": "monozukuri-steel",
+  "episode": 1,
+  "publish_at": "2026-12-14T12:50:00+09:00",
+  "video": "video.mp4",
+  "caption": "caption.txt",
+  "hold": false,
+  "vote": {
+    "kind": "branch",
+    "close_hours": 40,
+    "free": true,
+    "free_min_likes": 10,
+    "options": [
+      {"key": "A", "label": "風を止めて炉を休ませる"},
+      {"key": "B", "label": "動かしたまま水が戻るのを待つ"}
+    ]
+  }
+}
