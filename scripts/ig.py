@@ -39,7 +39,7 @@ def me():
         m = call("GET", "me", {"fields": "user_id,username,account_type"})
     want = CHANNEL.get("instagram_username", "").lstrip("@")
     if not want:
-        raise SystemExit("channel.json の instagram_username が空です。しくじり史のInstagramユーザー名を入れてください")
+        raise SystemExit("channel.json の instagram_username が空です。ものづくりのもしものInstagramユーザー名を入れてください")
     if m.get("username") != want:
         raise SystemExit(f"STOP: トークンのアカウントが違います: @{m.get('username')}（期待: @{want}）。何も投稿していません")
     _me = m
