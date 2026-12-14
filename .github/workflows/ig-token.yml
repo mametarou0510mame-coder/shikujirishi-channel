@@ -1,7 +1,7 @@
 name: Instagram トークン作り直し
 
 # まめすけの ig-token.yml と同じ手順。Meta の「トークンを生成」画面が使えないときの代わり。
-# 1) ブラウザで認可URLを開き、しくじり史の Instagram アカウントで「許可」→ 移動先URLの code=... をコピー
+# 1) ブラウザで認可URLを開き、ものづくりのもしもの Instagram アカウントで「許可」→ 移動先URLの code=... をコピー
 # 2) このワークフローを code を入れて実行 → 60日トークンに交換して IG_ACCESS_TOKEN を自動で書き換える
 on:
   workflow_dispatch:
@@ -55,7 +55,7 @@ jobs:
           me = req("https://graph.instagram.com/v23.0/me?" + urllib.parse.urlencode({"fields": "user_id,username", "access_token": lt}))
           print("アカウント:", me.get("username"), "/ 有効期限(秒):", long.get("expires_in"))
           if not want or me.get("username") != want:
-              raise SystemExit(f"::error::@{me.get('username')} で許可されています（期待: @{want}）。しくじり史のアカウントでログインし直してください。保存していません")
+              raise SystemExit(f"::error::@{me.get('username')} で許可されています（期待: @{want}）。ものづくりのもしものアカウントでログインし直してください。保存していません")
           env = dict(E, GH_TOKEN="".join(E["GH_TOKEN"].split()))
           subprocess.run(["gh", "secret", "set", "IG_ACCESS_TOKEN", "--body", lt, "--repo", E["GITHUB_REPOSITORY"]], check=True, env=env)
           print("IG_ACCESS_TOKEN を新しいトークンに差し替えました")

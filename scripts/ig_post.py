@@ -1,4 +1,4 @@
-"""しくじり史 Instagram リール自動投稿（まめすけの仕組みと同じ）
+"""ものづくりのもしも(旧しくじり史) Instagram リール自動投稿（まめすけの仕組みと同じ）
 
 posts/<slug>/post.json の publish_at を過ぎた未投稿のリールを投稿し、posts/<slug>/posted.json に結果を書く。
 投稿に vote（視聴者投票）があれば、投稿の直後に選択肢コメントを2つ（以上）書き込む（scripts/ig_vote.py）。

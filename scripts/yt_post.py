@@ -1,4 +1,4 @@
-"""しくじり史 YouTube 自動投稿（長尺・ショート）
+"""ものづくりのもしも(旧しくじり史) YouTube 自動投稿（長尺・ショート）
 
 posts/<slug>/youtube.json があり、まだ上げていないものを YouTube に上げて posts/<slug>/yt_posted.json に結果を書く。
 公開時刻の24時間前から「非公開＋公開予約(publishAt)」で先に上げ、時刻どおりの公開は YouTube に任せる
@@ -12,9 +12,9 @@ posts/<slug>/youtube.json があり、まだ上げていないものを YouTube 
 
 youtube.json の例（長尺）:
 {
-  "title": "ブロックバスターはなぜNetflixに負けたのか｜しくじり史",
+  "title": "製鉄所のしくみと、もしも水が止まったら｜ものづくりのもしも",
   "description_file": "description.txt",
-  "tags": ["しくじり史", "企業の失敗", "ブロックバスター"],
+  "tags": ["ものづくりのもしも", "製鉄所", "工場"],
   "video": "release:2026-12-20_honnoji.mp4",   # 100MB超はGitHubのリリース(media)に置く。小さければ "video.mp4"
   "thumbnail": "thumb.jpg",
   "publish_at": "2026-12-20T19:00:00+09:00",
@@ -45,7 +45,7 @@ def token():
 
 
 def guard(tok):
-    """鍵がしくじり史のチャンネルのものか確かめる。ツレドキ・まめすけに上げてしまわないための安全装置。"""
+    """鍵がこのチャンネル(ものづくりのもしも)のものか確かめる。ツレドキ・まめすけに上げてしまわないための安全装置。"""
     r = http("GET", f"{API}/channels?part=snippet&mine=true", headers={"Authorization": f"Bearer {tok}"})
     items = r.get("items", [])
     if not items:
@@ -53,7 +53,7 @@ def guard(tok):
     c = items[0]
     if c["id"] != CHANNEL["youtube_channel_id"]:
         raise SystemExit(f"STOP: 鍵のチャンネルが違います: {c['snippet']['title']} ({c['id']})。"
-                         f"しくじり史 ({CHANNEL['youtube_channel_id']}) のアカウントで鍵を作り直してください。何も上げていません。")
+                         f"{CHANNEL['name']} ({CHANNEL['youtube_channel_id']}) のアカウントで鍵を作り直してください。何も上げていません。")
     return c
 
 
