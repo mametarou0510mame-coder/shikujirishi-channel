@@ -19,6 +19,23 @@ from common import ROOT, env, http, now, parse_time, post_dir, read_json, write_
 MAX_PER_RUN = 2
 
 
+def wait(cid, slug, fail_ok=False):
+    """コンテナの処理が終わるのを待つ。fail_ok なら失敗時に False を返す"""
+    for _ in range(90):
+        st = ig.call("GET", cid, {"fields": "status_code,status"})
+        if st.get("status_code") == "FINISHED":
+            return True
+        if st.get("status_code") in ("ERROR", "EXPIRED"):
+            if fail_ok:
+                print(f"::warning::{slug}: {st}")
+                return False
+            raise SystemExit(f"{slug}: 動画の処理に失敗: {st}")
+        time.sleep(10)
+    if fail_ok:
+        return False
+    raise SystemExit(f"{slug}: 動画の処理がタイムアウト")
+
+
 def publish(slug):
     d = post_dir(slug)
     meta = json.load(open(os.path.join(d, "post.json"), encoding="utf-8"))
@@ -32,23 +49,28 @@ def publish(slug):
         cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "video_url": f"{base}/{slug}/{video}",
                                                "caption": caption, "share_to_feed": "true"})["id"]
     else:
-        # Facebook/統合ログインのトークン(EAA...)：動画ファイルを直接アップロードできる（一時公開いらず）
-        cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "upload_type": "resumable",
-                                               "caption": caption, "share_to_feed": "true"})["id"]
-        path = os.path.join(d, video)
-        with open(path, "rb") as f:
-            http("POST", f"https://rupload.facebook.com/ig-api-upload/{ig.VER}/{cid}", f.read(), timeout=600,
-                 headers={"Authorization": f"OAuth {ig.TOKEN}", "offset": "0", "file_size": str(os.path.getsize(path))},
-                 secrets=(ig.TOKEN,))
-    for _ in range(90):
-        st = ig.call("GET", cid, {"fields": "status_code,status"})
-        if st.get("status_code") == "FINISHED":
-            break
-        if st.get("status_code") in ("ERROR", "EXPIRED"):
-            raise SystemExit(f"{slug}: 動画の処理に失敗: {st}")
-        time.sleep(10)
-    else:
-        raise SystemExit(f"{slug}: 動画の処理がタイムアウト")
+        # Facebook/統合ログインのトークン(EAA...)。
+        # 1) 公開リポジトリなら raw.githubusercontent.com の動画URLを渡す（一時公開いらず）
+        # 2) だめなら動画ファイルを直接アップロード（resumable）
+        cid = None
+        repo, sha = env("GITHUB_REPOSITORY"), env("GITHUB_SHA")
+        if repo and sha:
+            url = f"https://raw.githubusercontent.com/{repo}/{sha}/posts/{slug}/{video}"
+            cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "video_url": url,
+                                                   "caption": caption, "share_to_feed": "true"})["id"]
+            if not wait(cid, slug, fail_ok=True):
+                print(f"::warning::{slug}: 動画URLでの取り込みに失敗。直接アップロードに切り替えます")
+                cid = None
+        if cid is None:
+            cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "upload_type": "resumable",
+                                                   "caption": caption, "share_to_feed": "true"})["id"]
+            path = os.path.join(d, video)
+            with open(path, "rb") as f:
+                http("POST", f"https://rupload.facebook.com/ig-api-upload/{ig.VER}/{cid}", f.read(), timeout=600,
+                     headers={"Authorization": f"OAuth {ig.TOKEN}", "offset": "0", "file_size": str(os.path.getsize(path)),
+                              "Content-Type": "application/octet-stream"},
+                     secrets=(ig.TOKEN,))
+    wait(cid, slug)
     mid = ig.call("POST", f"{uid}/media_publish", {"creation_id": cid})["id"]
     link = ig.call("GET", mid, {"fields": "permalink"}).get("permalink", "")
     res = {"media_id": mid, "permalink": link, "posted_at": now().isoformat(timespec="seconds")}
