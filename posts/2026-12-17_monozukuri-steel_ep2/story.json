@@ -1,16 +1,7 @@
 {
-  "title": "（ここに見出し）",
-  "hook": "",
+  "title": "もしもBを選んだら？（答え合わせ）",
+  "hook": "もしも、Bを選んだら？",
   "scenes": [],
-  "caption": "（キャプション）",
-  "next_options": [
-    {
-      "key": "A",
-      "label": "（史実寄り）"
-    },
-    {
-      "key": "B",
-      "label": "（大胆な方）"
-    }
-  ]
+  "caption": "caption.txt を参照",
+  "next_options": []
 }
