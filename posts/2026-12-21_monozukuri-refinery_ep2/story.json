@@ -1,0 +1,16 @@
+{
+  "title": "（ここに見出し）",
+  "hook": "",
+  "scenes": [],
+  "caption": "（キャプション）",
+  "next_options": [
+    {
+      "key": "A",
+      "label": "（史実寄り）"
+    },
+    {
+      "key": "B",
+      "label": "（大胆な方）"
+    }
+  ]
+}
