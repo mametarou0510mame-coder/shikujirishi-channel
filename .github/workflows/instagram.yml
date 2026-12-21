@@ -9,12 +9,15 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "check = トークン確認 / plan = 予定 / post = 時刻が来たものを投稿 / now = 指定を今すぐ投稿 / status = 投票の途中経過 / tally = 指定の投票を今すぐ締める / refresh = トークン更新"
+        description: "check = トークン確認 / plan = 予定 / post = 時刻が来たものを投稿 / now = 指定を今すぐ投稿 / status = 投票の途中経過 / comments = コメントを読むだけ（暗号化して出力） / tally = 指定の投票を今すぐ締める / refresh = トークン更新"
         default: check
         type: choice
-        options: [check, plan, post, now, status, tally, refresh]
+        options: [check, plan, post, now, status, comments, tally, refresh]
       slug:
-        description: "now / tally のときの投稿フォルダ名（posts/ の下）"
+        description: "now / tally / comments のときの投稿フォルダ名（posts/ の下）"
+        required: false
+      recipient_cert:
+        description: "comments のとき、結果を暗号化する証明書（PEM の base64）"
         required: false
 
 concurrency:
@@ -49,6 +52,12 @@ jobs:
             plan) python scripts/ig_post.py --plan ;;
             status) python scripts/ig_vote.py --status ;;
           esac
+      - name: コメントを読むだけ
+        if: steps.mode.outputs.m == 'comments'
+        env:
+          SLUG: ${{ inputs.slug }}
+          RECIPIENT_CERT: ${{ inputs.recipient_cert }}
+        run: python scripts/ig_comments.py "$SLUG"
       - name: 投稿するものがあるか
         id: due
         if: steps.mode.outputs.m == 'post' || steps.mode.outputs.m == 'now'
