@@ -4,28 +4,12 @@
   "publish_at": "2026-12-24T20:00:00+09:00",
   "video": "video.mp4",
   "caption": "caption.txt",
-  "hold": true,
+  "hold": false,
   "after": "2026-12-21_monozukuri-dc_ep1",
   "chosen": {
     "key": "A",
     "label": "一部のサーバーを止めて熱を減らす",
     "likes": 0,
     "needs_review": false
-  },
-  "vote": {
-    "kind": "branch",
-    "close_hours": 40,
-    "free": true,
-    "free_min_likes": 10,
-    "options": [
-      {
-        "key": "A",
-        "label": "（史実寄り）"
-      },
-      {
-        "key": "B",
-        "label": "（大胆な方）"
-      }
-    ]
   }
 }
