@@ -9,7 +9,7 @@ posts/<slug>/post.json の publish_at を過ぎた未投稿のリールを投稿
   python scripts/ig_post.py --refresh  # 長期トークンを更新して標準出力に出す
 環境変数: IG_ACCESS_TOKEN（必須）, VIDEO_BASE_URL（Instagram ログインのときは必須。ワークフローが一時公開して入れる）
 """
-import glob, json, os, sys, time
+import datetime, glob, json, os, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
 import ig  # noqa: E402
@@ -36,12 +36,42 @@ def wait(cid, slug, fail_ok=False):
     raise SystemExit(f"{slug}: 動画の処理がタイムアウト")
 
 
+def same_text(a, b):
+    return "".join((a or "").split()) == "".join((b or "").split())
+
+
+def already_posted(uid, caption):
+    """同じキャプションの投稿が直近7日に出ていればそれを返す。投稿の記録(posted.json)が残らなかったときの二重投稿を防ぐ。"""
+    since = now() - datetime.timedelta(days=7)
+    for m in ig.call("GET", f"{uid}/media", {"fields": "id,caption,permalink,timestamp", "limit": 25}).get("data", []):
+        t = datetime.datetime.strptime(m["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
+        if t >= since and same_text(m.get("caption"), caption):
+            return m
+    return None
+
+
+def finish(slug, meta, res):
+    write_json(os.path.join(post_dir(slug), "posted.json"), res)
+    print(f"::notice::instagram {slug}: {res['permalink']}")
+    if meta.get("vote"):
+        try:
+            ig_vote.seed(slug)
+        except SystemExit as e:  # コメントに失敗しても投稿は成功扱い。次の定時実行でもう一度書く
+            print(f"::warning::{slug}: 選択肢コメントを書けませんでした（次の実行で再試行）: {e}")
+    return res
+
+
 def publish(slug):
     d = post_dir(slug)
     meta = json.load(open(os.path.join(d, "post.json"), encoding="utf-8"))
     caption = open(os.path.join(d, meta.get("caption", "caption.txt")), encoding="utf-8").read().strip()
     video = meta.get("video", "video.mp4")
     uid = ig.me()["user_id"]
+    old = already_posted(uid, caption)
+    if old:
+        print(f"::warning::{slug}: すでに投稿されています。記録だけ残します")
+        t = datetime.datetime.strptime(old["timestamp"], "%Y-%m-%dT%H:%M:%S%z")
+        return finish(slug, meta, {"media_id": old["id"], "permalink": old.get("permalink", ""), "posted_at": t.isoformat()})
     if ig.HOST == "graph.instagram.com":
         base = env("VIDEO_BASE_URL").rstrip("/")
         if not base:
@@ -53,7 +83,7 @@ def publish(slug):
         # 1) 公開リポジトリなら raw.githubusercontent.com の動画URLを渡す（一時公開いらず）
         # 2) だめなら動画ファイルを直接アップロード（resumable）
         cid = None
-        repo, sha = env("GITHUB_REPOSITORY"), env("GITHUB_SHA")
+        repo, sha = env("GITHUB_REPOSITORY"), subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         if repo and sha:
             url = f"https://raw.githubusercontent.com/{repo}/{sha}/posts/{slug}/{video}"
             cid = ig.call("POST", f"{uid}/media", {"media_type": "REELS", "video_url": url,
@@ -73,15 +103,7 @@ def publish(slug):
     wait(cid, slug)
     mid = ig.call("POST", f"{uid}/media_publish", {"creation_id": cid})["id"]
     link = ig.call("GET", mid, {"fields": "permalink"}).get("permalink", "")
-    res = {"media_id": mid, "permalink": link, "posted_at": now().isoformat(timespec="seconds")}
-    write_json(os.path.join(d, "posted.json"), res)
-    print(f"::notice::instagram {slug}: {link}")
-    if meta.get("vote"):
-        try:
-            ig_vote.seed(slug)
-        except SystemExit as e:  # コメントに失敗しても投稿は成功扱い。次の定時実行でもう一度書く
-            print(f"::warning::{slug}: 選択肢コメントを書けませんでした（次の実行で再試行）: {e}")
-    return res
+    return finish(slug, meta, {"media_id": mid, "permalink": link, "posted_at": now().isoformat(timespec="seconds")})
 
 
 def due():
@@ -117,6 +139,11 @@ if __name__ == "__main__":
         print(json.dumps(m, ensure_ascii=False))
         print("publishing limit:", json.dumps(ig.call("GET", f"{m['user_id']}/content_publishing_limit",
                                                        {"fields": "quota_usage,config"}), ensure_ascii=False))
+        for p in sorted(glob.glob(os.path.join(ROOT, "posts", "*", "posted.json"))):   # 二重投稿の見分けが効くか
+            d = os.path.dirname(p)
+            cap = open(os.path.join(d, read_json(os.path.join(d, "post.json"))["caption"]), encoding="utf-8").read()
+            hit = already_posted(m["user_id"], cap)
+            print("直近7日の投稿と照合:", os.path.basename(d), "一致" if hit and hit["id"] == read_json(p)["media_id"] else hit and hit["id"])
     elif a[:1] == ["--refresh"]:
         if ig.HOST == "graph.facebook.com":   # システムユーザーのトークンは期限なし
             print(ig.TOKEN); sys.exit(0)

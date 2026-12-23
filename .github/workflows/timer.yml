@@ -1,0 +1,36 @@
+name: 見張り（予定時刻に投稿を動かす）
+
+# GitHub の定時実行は何時間も遅れたり飛んだりするので、時刻の直前に起きるのをあてにしない。
+# 早めに起きて、公開が近い投稿があれば時刻まで待ち、ちょうどに instagram.yml / youtube.yml を動かす。
+# 仕組みは scripts/timer.py。起きるきっかけは、下の定時・posts/ の変更・投稿ワークフローの定時実行の3つ。
+on:
+  schedule:
+    - cron: "9,39 * * * *"
+  push:
+    branches: [main]
+    paths: ["posts/**"]
+  workflow_dispatch:
+    inputs:
+      relay:
+        description: "前の見張りからの引き継ぎ（手で動かすときは false のまま）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write    # 投稿ワークフローを動かすため
+  issues: write
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELAY: ${{ inputs.relay }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python -u scripts/timer.py
