@@ -2,7 +2,7 @@ name: Instagram（リール自動投稿・視聴者投票）
 
 on:
   schedule:
-    - cron: "17 * * * *"        # 毎時：公開時刻を過ぎたリールを投稿 → 選択肢コメント → 締め切りが来た投票を集計
+    - cron: "17 * * * *"        # 毎時（実際は数時間おき。時刻どおりの投稿は timer.yml）：公開時刻を過ぎたリールを投稿 → 選択肢コメント → 締め切りが来た投票を集計
     - cron: "4 11 * * *"        # 20:04 JST（公開時刻のすぐ後。GitHub の定時実行は遅れがちなので念のため）
     - cron: "34 11 * * *"       # 20:34 JST
     - cron: "41 3 1,15 * *"     # 月2回、長期トークンを更新
@@ -26,6 +26,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write    # 見張り(timer.yml)を起こすため
   issues: write
 
 jobs:
@@ -38,6 +39,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}   # 順番待ちの間に増えた「投稿済み」の記録も読む（二重投稿の防止）
       - name: 動作を決める
         id: mode
         run: |
@@ -109,6 +112,9 @@ jobs:
           else
             echo "GH_PAT_SECRETS が未設定のため、シークレットは更新していません（有効期限は延長済み）"
           fi
+      - name: 見張りを起こす（公開が近ければ時刻まで待ってくれる）
+        if: always() && github.event_name == 'schedule'
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/timer.yml/dispatches" -f ref=main || true
       - name: 失敗したらIssueでお知らせ
         if: failure() && github.event_name == 'schedule'
         run: |

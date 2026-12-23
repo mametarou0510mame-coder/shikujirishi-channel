@@ -1,7 +1,7 @@
 """ものづくりのもしも(旧しくじり史) YouTube 自動投稿（長尺・ショート）
 
 posts/<slug>/youtube.json があり、まだ上げていないものを YouTube に上げて posts/<slug>/yt_posted.json に結果を書く。
-公開時刻の24時間前から「非公開＋公開予約(publishAt)」で先に上げ、時刻どおりの公開は YouTube に任せる
+公開時刻の48時間前から「非公開＋公開予約(publishAt)」で先に上げ、時刻どおりの公開は YouTube に任せる
 （GitHub の定期実行が遅れても公開時刻がずれない。ツレドキ・まめすけと同じ方式）。
 
   python scripts/yt_post.py            # 対象をアップロード
@@ -28,7 +28,7 @@ import datetime, glob, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from common import CHANNEL, ROOT, env, http, now, parse_time, post_dir, read_json, write_json  # noqa: E402
 
-AHEAD = datetime.timedelta(hours=24)           # これより先の予約はまだ上げない
+AHEAD = datetime.timedelta(hours=48)           # これより先の予約はまだ上げない
 MIN_SCHEDULE = datetime.timedelta(minutes=15)  # これより近い/過ぎた時刻は即公開
 MAX_PER_RUN = 2
 API = "https://www.googleapis.com/youtube/v3"
@@ -73,6 +73,20 @@ def fetch_video(d, spec):
     return os.path.join(d, spec), False
 
 
+def already_uploaded(tok, title):
+    """同じタイトルの動画が直近7日に上がっていればその動画を返す。記録(yt_posted.json)が残らなかったときの二重投稿を防ぐ。"""
+    h = {"Authorization": f"Bearer {tok}"}
+    uploads = "UU" + CHANNEL["youtube_channel_id"][2:]   # 非公開・予約中も含むアップロード一覧
+    since = now() - datetime.timedelta(days=7)
+    for it in http("GET", f"{API}/playlistItems?part=snippet&maxResults=25&playlistId={uploads}", headers=h).get("items", []):
+        s = it["snippet"]
+        if s["title"].strip() == title and parse_time(s["publishedAt"].replace("Z", "+00:00")) >= since:
+            v = http("GET", f"{API}/videos?part=status&id={s['resourceId']['videoId']}", headers=h).get("items", [])
+            if v:
+                return v[0]
+    return None
+
+
 def upload(tok, slug, immediate=False):
     d, yt = load(slug)
     desc = yt.get("description", "")
@@ -97,6 +111,15 @@ def upload(tok, slug, immediate=False):
                         "categoryId": str(yt.get("category", CHANNEL["youtube_category"])),
                         "defaultLanguage": "ja", "defaultAudioLanguage": "ja"},
             "status": status}
+    old = already_uploaded(tok, title)
+    if old:
+        print(f"::warning::{slug}: すでにアップロードされています。記録だけ残します")
+        st = old["status"]
+        out = {"video_id": old["id"], "url": f"https://youtu.be/{old['id']}", "uploaded_at": n.isoformat(timespec="seconds"),
+               "privacy": st.get("privacyStatus"), "publish_at": st.get("publishAt"),
+               "upload_status": st.get("uploadStatus"), "rejection": st.get("rejectionReason")}
+        write_json(os.path.join(d, "yt_posted.json"), out)
+        return out
     path, tmp = fetch_video(d, yt.get("video", "video.mp4"))
     size = os.path.getsize(path)
     r = http("POST", f"{UP}/videos?uploadType=resumable&part=snippet,status", json.dumps(meta).encode(),
@@ -163,7 +186,10 @@ if __name__ == "__main__":
     c = guard(tok)
     print("channel:", c["id"], c["snippet"]["title"])
     if a[:1] == ["--check"]:
-        pass
+        for p in sorted(glob.glob(os.path.join(ROOT, "posts", "*", "yt_posted.json"))):   # 二重投稿の見分けが効くか
+            slug = os.path.basename(os.path.dirname(p))
+            hit = already_uploaded(tok, load(slug)[1]["title"].strip())
+            print("直近7日の動画と照合:", slug, "一致" if hit and hit["id"] == read_json(p)["video_id"] else hit and hit["id"])
     elif a[:1] == ["--now"]:
         upload(tok, a[1], immediate=True)
     else:
