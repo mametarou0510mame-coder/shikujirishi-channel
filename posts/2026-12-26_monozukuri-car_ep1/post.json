@@ -1,0 +1,24 @@
+{
+  "series": "monozukuri-car",
+  "episode": 1,
+  "publish_at": "2026-12-26T20:00:00+09:00",
+  "video": "video.mp4",
+  "caption": "caption.txt",
+  "hold": false,
+  "vote": {
+    "kind": "branch",
+    "close_hours": 40,
+    "free": true,
+    "free_min_likes": 10,
+    "options": [
+      {
+        "key": "A",
+        "label": "作り慣れた工場が直るのを待つ"
+      },
+      {
+        "key": "B",
+        "label": "作ったことのない会社にも代わりを頼む"
+      }
+    ]
+  }
+}
