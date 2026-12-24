@@ -1,0 +1,24 @@
+{
+  "series": "monozukuri-chip",
+  "episode": 1,
+  "publish_at": "2026-12-29T20:00:00+09:00",
+  "video": "video.mp4",
+  "caption": "caption.txt",
+  "hold": false,
+  "vote": {
+    "kind": "branch",
+    "close_hours": 40,
+    "free": true,
+    "free_min_likes": 10,
+    "options": [
+      {
+        "key": "A",
+        "label": "田んぼの水を止める"
+      },
+      {
+        "key": "B",
+        "label": "工場の水を止める"
+      }
+    ]
+  }
+}
