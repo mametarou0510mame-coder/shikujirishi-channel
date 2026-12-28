@@ -1,7 +1,7 @@
 {
-  "series": "monozukuri-car",
+  "series": "monozukuri-chip",
   "episode": 1,
-  "publish_at": "2026-12-26T20:00:00+09:00",
+  "publish_at": "2027-01-01T20:00:00+09:00",
   "video": "video.mp4",
   "caption": "caption.txt",
   "hold": false,
@@ -13,11 +13,11 @@
     "options": [
       {
         "key": "A",
-        "label": "作り慣れた工場が直るのを待つ"
+        "label": "田んぼの水を止める"
       },
       {
         "key": "B",
-        "label": "作ったことのない会社にも代わりを頼む"
+        "label": "工場の水を止める"
       }
     ]
   }
