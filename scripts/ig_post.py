@@ -2,6 +2,7 @@
 
 posts/<slug>/post.json の publish_at を過ぎた未投稿のリールを投稿し、posts/<slug>/posted.json に結果を書く。
 投稿に vote（視聴者投票）があれば、投稿の直後に選択肢コメントを2つ（以上）書き込む（scripts/ig_vote.py）。
+投稿に first_comment（文字列）があれば、投稿の直後に公式の案内コメントとして書き込む。
   python scripts/ig_post.py            # 時刻が来たものを投稿
   python scripts/ig_post.py --check    # トークンとアカウントの確認
   python scripts/ig_post.py --plan     # 投稿予定だけ表示
@@ -53,6 +54,13 @@ def already_posted(uid, caption):
 def finish(slug, meta, res):
     write_json(os.path.join(post_dir(slug), "posted.json"), res)
     print(f"::notice::instagram {slug}: {res['permalink']}")
+    if meta.get("first_comment"):   # 公式の案内コメント。失敗しても投稿は成功扱い
+        try:
+            old = [c for c in ig.comments(res["media_id"]) if same_text(c.get("text"), meta["first_comment"])]   # 二重に書かない
+            res["first_comment_id"] = old[0]["id"] if old else ig.comment(res["media_id"], meta["first_comment"])
+            write_json(os.path.join(post_dir(slug), "posted.json"), res)
+        except SystemExit as e:
+            print(f"::warning::{slug}: 案内コメントを書けませんでした: {e}")
     if meta.get("vote"):
         try:
             ig_vote.seed(slug)
