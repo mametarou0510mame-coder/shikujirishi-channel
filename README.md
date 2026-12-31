@@ -8,6 +8,7 @@ YouTube「しくじり史」(@shikujirishi) と Instagram の自動投稿。ツ�
   - `"hold": true` の間はどちらも出さない
 - `series/` … Instagram「もしもの分岐」シリーズの設定（型は `docs/IF_SERIES.md`）
 - 本人作業（鍵の発行）は `docs/SETUP.md`
+- `.claude/skills/ffmpeg-skill/` … 動画の編集・点検に使う Claude 用スキル（[ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) 5.6.0、MIT）
 
 ## 自動で動くもの（GitHub Actions）
 
